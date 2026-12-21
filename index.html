@@ -493,6 +493,7 @@ button.lank:hover{color:var(--ink)}
   <div class="urval" role="group" aria-label="Urval av länder">
     <button type="button" data-urval="alla" aria-pressed="true">Samtliga länder</button>
     <button type="button" data-urval="tredje" aria-pressed="false">Utanför EU/EES</button>
+    <button type="button" data-urval="ees" aria-pressed="false">Inom EU/EES</button>
   </div>
   <div class="uteslval" role="group" aria-label="Uteslut även">
     <span>Uteslut även</span>
@@ -828,14 +829,20 @@ function rakna() {
 }
 
 /* Urvalet filtrerar vad som visas, inte hur gränserna räknas. */
+function iUrval(ees) {
+  return URVAL === 'alla' || (URVAL === 'ees' ? ees : !ees);
+}
+function gruppIUrval(G) {
+  return URVAL === 'alla' || (URVAL === 'ees' ? G.ees : G.tredje);
+}
 function urvalspar() {
-  return M.par.filter(function (p) { return URVAL === 'alla' || !p.ees; });
+  return M.par.filter(function (p) { return iUrval(p.ees); });
 }
 function urvalsland() {
-  return M.land.filter(function (d) { return URVAL === 'alla' || !d.ees; });
+  return M.land.filter(function (d) { return iUrval(d.ees); });
 }
 function urvalsord() {
-  return URVAL === 'alla' ? 'samtliga länder' : 'länder utanför EU/EES';
+  return URVAL === 'alla' ? 'samtliga länder' : URVAL === 'ees' ? 'länder inom EU/EES' : 'länder utanför EU/EES';
 }
 
 /* ===== byggstenar ======================================================= */
@@ -1027,7 +1034,7 @@ function vyHur(root) {
   var otill = antalL(function (d) { return d.status === 'Otillräckligt underlag'; });
   var medvarde = antalL(function (d) { return d.varde != null; });
   var who = M.scr.filter(function (s, i) {
-    return (URVAL === 'alla' || !D.lander[i].ees) && s.vard === 'Utesluten: WHO:s lista';
+    return iUrval(D.lander[i].ees) && s.vard === 'Utesluten: WHO:s lista';
   }).length;
   var prelim = antalL(function (d) { return d.prelim; });
   var vardyrken = D.yrken.filter(function (Y) { return Y.etisk; }).length;
@@ -1062,9 +1069,7 @@ function vyHur(root) {
       nf(utesl) + ' av ' + nf(land.length) + ' länder utesluts och ' + nf(kvar) + ' går vidare.')],
     [13, '', f1lista('Vårdyrkena utesluts om landet står på WHO:s skyddslista för hälsopersonal', [
       'På 2026 års lista står 36 länder med färre än 49 läkare, sjuksköterskor och barnmorskor per 10 000 invånare och ' +
-      'ett index för vårdtäckning under 50.',
-      'Bland de ' + nf(D.yrken.length) + ' yrkena i ramverket gäller det specialistläkare, ST‑läkare, biomedicinska analytiker och ' +
-      'undersköterskor.'],
+      'ett index för vårdtäckning under 50.'],
       'Genom listan utesluts ' + nf(who) + ' länder för vårdyrkena.', true)],
     [4, 'f1-ny', f1steg(2, 'Förutsättningar för rekrytering till Sverige')],
     [14, 'f1-ny', f1steg(4, 'Tillgång till arbetskraft', true)],
@@ -1205,7 +1210,7 @@ function vyOversikt(root) {
      raden för uteslutningskriterierna. */
   var grund = function (falt, utfall) {
     return M.scr.filter(function (s, i) {
-      return (URVAL === 'alla' || !D.lander[i].ees) && s[falt] === utfall;
+      return iUrval(D.lander[i].ees) && s[falt] === utfall;
     }).length;
   };
   /* Varje rad: text, vad steget innebär, antal och typ (stark = huvudrad i fetstil, varav = indragen delrad). */
@@ -1288,7 +1293,7 @@ function vyOversikt(root) {
   root.appendChild(avsnitt('Yrkesgrupper, en rad per grupp'));
   var ug = ['Stor', 'Medelstor', 'Liten'];
   var gl = GRUPPER.map(function (G, gi) { return { G: G, gi: gi }; })
-    .filter(function (x) { return URVAL === 'alla' || x.G.tredje; });
+    .filter(function (x) { return gruppIUrval(x.G); });
   var yrader = gl.map(function (x) {
     var ip = par.filter(function (p) { return p.g === x.gi && p.status === 'Placerad'; });
     var knapp = e('button', { type: 'button', 'class': 'lank', text: x.G.n });
@@ -1366,7 +1371,7 @@ function gaTill(vy) {
 /* Huvudresultatet: kombinationerna per yrkesgrupp, fördelade på de fyra typerna. */
 function kombtabell(par) {
   var gl = GRUPPER.map(function (G, gi) { return { G: G, gi: gi }; })
-    .filter(function (x) { return URVAL === 'alla' || x.G.tredje; });
+    .filter(function (x) { return gruppIUrval(x.G); });
   var summa = [0, 0, 0, 0, 0];
   var rader = gl.map(function (x) {
     var ip = par.filter(function (p) { return p.g === x.gi && p.status === 'Placerad'; });
@@ -1397,7 +1402,7 @@ function kombtabell(par) {
 var PUNKTER = { Stor: '●●●', Medelstor: '●●○', Liten: '●○○' };
 function landyrke(land, par) {
   var gl = GRUPPER.map(function (G, gi) { return { G: G, gi: gi }; })
-    .filter(function (x) { return URVAL === 'alla' || x.G.tredje; });
+    .filter(function (x) { return gruppIUrval(x.G); });
   var L = land.filter(function (d) { return d.varde != null; }).sort(function (a, b) {
     return (b.varde >= M.gransMedel) - (a.varde >= M.gransMedel) || b.varde - a.varde ||
       a.land.localeCompare(b.land, 'sv');
